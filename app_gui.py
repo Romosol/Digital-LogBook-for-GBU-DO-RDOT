@@ -23,6 +23,7 @@ import os
 import sys
 import re
 import json
+import random
 import atexit
 import platform
 import subprocess
@@ -7091,20 +7092,6 @@ class JournalCoverApp(tk.Tk):
 
         tk.Button(
             p1_btns,
-            text="Очистить отметки и даты",
-            command=lambda k=m_key: self.clear_month_dates_and_attendance(k),
-            font=(self.font_sans, 8),
-            bg="#f1f5f9",
-            fg="#475569",
-            relief=tk.SOLID,
-            bd=1,
-            padx=8,
-            pady=4,
-            cursor="hand2"
-        ).pack(side=tk.LEFT)
-
-        tk.Button(
-            p1_btns,
             text="К Странице 2 (Содержание ДОП) ➔",
             command=lambda nb=m_notebook: nb.select(1),
             font=(self.font_sans, 9, "bold"),
@@ -7118,6 +7105,47 @@ class JournalCoverApp(tk.Tk):
             pady=4,
             cursor="hand2"
         ).pack(side=tk.RIGHT)
+
+        p1_att_btns = tk.Frame(p1_top, bg=card_bg)
+        p1_att_btns.pack(fill=tk.X, pady=(0, 4))
+
+        tk.Button(
+            p1_att_btns,
+            text="🎲 Случайные «н» (2–5)",
+            command=lambda k=m_key: self.fill_random_absences_month(k),
+            font=(self.font_sans, 8, "bold"),
+            bg="#fef3c7",
+            fg="#92400e",
+            activebackground="#fde68a",
+            activeforeground="#78350f",
+            relief=tk.SOLID,
+            bd=1,
+            padx=8,
+            pady=4,
+            cursor="hand2"
+        ).pack(side=tk.LEFT, padx=(0, 6))
+
+        tk.Button(
+            p1_att_btns,
+            text="Очистить отметки и даты",
+            command=lambda k=m_key: self.clear_month_dates_and_attendance(k),
+            font=(self.font_sans, 8),
+            bg="#f1f5f9",
+            fg="#475569",
+            relief=tk.SOLID,
+            bd=1,
+            padx=8,
+            pady=4,
+            cursor="hand2"
+        ).pack(side=tk.LEFT, padx=(0, 8))
+
+        tk.Label(
+            p1_att_btns,
+            text="Случайная простановка от 2 до 5 «н» по заполненным датам (не более 3 у ученика за все месяцы)",
+            font=(self.font_sans, 8, "italic"),
+            bg=card_bg,
+            fg="#64748b"
+        ).pack(side=tk.LEFT)
 
         # Контейнер прокрутки таблицы Страницы 1
         table_container_p1 = tk.Frame(tab_m_p1, bg="#cbd5e1", bd=1, relief=tk.SOLID)
@@ -12911,6 +12939,103 @@ class JournalCoverApp(tk.Tk):
     def clear_september_students(self):
         """Совместимость: очищает имена 30 обучающихся Сентября."""
         self.clear_month_students("september")
+
+    def fill_random_absences_month(self, month_key: str):
+        """
+        Случайно расставляет от 2 до 5 отметок «н» в таблице посещаемости месяца:
+        выбирается случайный заполненный обучающийся и случайная заполненная дата,
+        при этом общее количество «н» у одного ученика не превышает 3 на протяжении всех месяцев.
+        """
+        if month_key not in self.months_data:
+            return
+        m_data = self.months_data[month_key]
+        m_name = m_data["config"]["name"]
+
+        def _norm_student_name(name: str) -> str:
+            return " ".join(str(name).strip().lower().split())
+
+        student_rows = [
+            r for r, sv in enumerate(m_data["student_vars"])
+            if sv.get().strip()
+        ]
+        if not student_rows:
+            messagebox.showinfo(
+                "Список пуст",
+                f"В месяце «{m_name}» нет заполненных имён обучающихся."
+            )
+            return
+
+        date_cols = [
+            c for c, dv in enumerate(m_data["date_vars"])
+            if dv.get().strip()
+        ]
+        if not date_cols:
+            messagebox.showinfo(
+                "Нет дат",
+                f"В месяце «{m_name}» не заполнена ни одна дата занятий."
+            )
+            return
+
+        # Подсчитываем суммарное количество «н» каждого обучающегося по ВСЕМ месяцам
+        total_n_by_name = {}
+        for _, md in self.months_data.items():
+            m_students = md.get("student_vars", [])
+            m_att = md.get("attendance_vars", [])
+            for r_idx, sv in enumerate(m_students):
+                s_key = _norm_student_name(sv.get())
+                if not s_key or r_idx >= len(m_att):
+                    continue
+                row_n = sum(
+                    1 for av in m_att[r_idx]
+                    if av.get().strip().lower() == "н"
+                )
+                if row_n:
+                    total_n_by_name[s_key] = total_n_by_name.get(s_key, 0) + row_n
+
+        att_vars = m_data["attendance_vars"]
+        student_name_keys = {}
+        student_available_cols = {}
+        for r in student_rows:
+            s_key = _norm_student_name(m_data["student_vars"][r].get())
+            student_name_keys[r] = s_key
+            student_available_cols[r] = [c for c in date_cols if not att_vars[r][c].get().strip()]
+
+        target_count = random.randint(2, 5)
+        snapshot = []
+        placed = 0
+
+        for _ in range(target_count):
+            eligible_students = [
+                r for r in student_rows
+                if total_n_by_name.get(student_name_keys[r], 0) < 3 and student_available_cols[r]
+            ]
+            if not eligible_students:
+                break
+            r = random.choice(eligible_students)
+            c = random.choice(student_available_cols[r])
+            av = att_vars[r][c]
+            snapshot.append((av, av.get()))
+            av.set("н")
+            s_key = student_name_keys[r]
+            total_n_by_name[s_key] = total_n_by_name.get(s_key, 0) + 1
+            student_available_cols[r].remove(c)
+            placed += 1
+
+        if placed == 0:
+            messagebox.showinfo(
+                "Нет подходящих ячеек",
+                f"В месяце «{m_name}» не осталось доступных пустых ячеек для простановки «н» "
+                f"(у всех обучающихся уже максимум 3 «н» за все месяцы или все заполненные даты заняты)."
+            )
+            return
+
+        self.auto_save_month_data(month_key)
+        self.push_undo_action(
+            desc=f"случайное заполнение «н» ({placed} шт., {m_name})",
+            restore=snapshot,
+            post_action=lambda mk=month_key: self.auto_save_month_data(mk)
+        )
+        self.status_var.set(f"Случайно проставлено «н»: {placed} шт. ({m_name}).")
 
     def clear_month_dates_and_attendance(self, month_key: str):
         """Очищает даты и все отметки посещаемости указанного месяца."""
