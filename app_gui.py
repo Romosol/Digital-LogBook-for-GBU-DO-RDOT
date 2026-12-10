@@ -9563,12 +9563,13 @@ class JournalCoverApp(tk.Tk):
 
         tk.Button(
             btns_bar,
-            text="📝 Содержание всем",
-            command=lambda: self.fill_safety_content_for_all(page_num),
-            font=(self.font_sans, 8),
-            bg="#f1f5f9",
-            fg="#0f172a",
-            activebackground="#e2e8f0",
+            text="📅 Дата первого занятия",
+            command=lambda: self.fill_safety_first_lesson_date(page_num),
+            font=(self.font_sans, 8, "bold"),
+            bg="#fef3c7",
+            fg="#92400e",
+            activebackground="#fde68a",
+            activeforeground="#78350f",
             relief=tk.SOLID,
             bd=1,
             padx=8,
@@ -9578,8 +9579,8 @@ class JournalCoverApp(tk.Tk):
 
         tk.Button(
             btns_bar,
-            text="✍ Подпись педагога всем",
-            command=lambda: self.fill_safety_signature_for_all(page_num),
+            text="📝 Содержание всем",
+            command=lambda: self.fill_safety_content_for_all(page_num),
             font=(self.font_sans, 8),
             bg="#f1f5f9",
             fg="#0f172a",
@@ -9896,48 +9897,106 @@ class JournalCoverApp(tk.Tk):
         self.status_var.set(f"Вставлено {count} обучающихся на страницу {page_num} инструктажа по ТБ.")
         messagebox.showinfo("Успешно", f"Вставлено {count} обучающихся на страницу {page_num}.")
 
-    def fill_safety_date_for_all(self, page_num: int):
-        """Проставляет дату инструктажа во все строки страницы, автоопределяя первое число из Сентября."""
-        import tkinter.simpledialog as sd
-        def_date = ""
+    def _get_first_journal_lesson_date(self) -> str:
+        """Находит самую первую дату занятия в журнале (по всем месяцам с Сентября по Август) и форматирует её в ДД.ММ.ГГ."""
+        found_date = ""
+        found_month_key = "september"
 
-        # 1. Ищем самое первое число (дату), введённое на странице Сентябрь
-        if hasattr(self, 'months_data') and "september" in self.months_data:
-            # Сначала проверяем даты занятий на Странице 1 Сентября
-            d_vars = self.months_data["september"].get("date_vars", [])
-            for dv in d_vars:
-                val = dv.get().strip()
-                if val:
-                    def_date = val
-                    break
+        if hasattr(self, 'months_data'):
+            for m_cfg in MONTHS_CONFIG:
+                m_key = m_cfg["key"]
+                m_data = self.months_data.get(m_key)
+                if not m_data:
+                    continue
 
-            # Если на Странице 1 пусто, проверяем даты занятий в темах на Странице 2 Сентября
-            if not def_date:
-                t_vars = self.months_data["september"].get("topic_row_vars", [])
-                for tv in t_vars:
-                    val = tv[0].get().strip()
+                # Сначала проверяем даты занятий на Странице 1 месяца
+                for dv in m_data.get("date_vars", []):
+                    val = dv.get().strip()
                     if val:
-                        def_date = val
+                        found_date = val
+                        found_month_key = m_key
                         break
 
-        # Если введено только число дня (например, "1" или "01") либо "ДД.ММ", преобразуем в полный формат ДД.ММ.ГГ
-        if def_date:
-            yr = ""
+                # Если на Странице 1 пусто, проверяем даты занятий в темах на Странице 2 месяца
+                if not found_date:
+                    for tv in m_data.get("topic_row_vars", []):
+                        val = tv[0].get().strip()
+                        if val:
+                            found_date = val
+                            found_month_key = m_key
+                            break
+
+                if found_date:
+                    break
+
+        if not found_date:
+            return ""
+
+        month_num_map = {
+            "september": "09", "october": "10", "november": "11", "december": "12",
+            "january": "01", "february": "02", "march": "03", "april": "04",
+            "may": "05", "june": "06", "july": "07", "august": "08",
+        }
+        m_num = month_num_map.get(found_month_key, "09")
+        is_second_half = found_month_key in ("january", "february", "march", "april", "may", "june", "july", "august")
+
+        yr = ""
+        if is_second_half:
+            if hasattr(self, 'end_year_var') and self.end_year_var.get().strip():
+                yr = self.end_year_var.get().strip()
+            elif hasattr(self, 'end_year') and str(self.end_year).strip():
+                yr = str(self.end_year).strip()
+        else:
             if hasattr(self, 'start_year_var') and self.start_year_var.get().strip():
                 yr = self.start_year_var.get().strip()
-            elif hasattr(self, 'year_var') and self.year_var.get().strip():
-                m_yr = re.search(r'\b(20\d{2})\b', self.year_var.get())
-                if m_yr:
-                    yr = m_yr.group(1)
-            yr_short = yr[-2:] if len(yr) >= 2 else "26"
+            elif hasattr(self, 'start_year') and str(self.start_year).strip():
+                yr = str(self.start_year).strip()
 
-            if def_date.isdigit():
-                day_num = int(def_date)
-                if 1 <= day_num <= 31:
-                    def_date = f"{day_num:02d}.09.{yr_short}"
-            elif re.match(r'^\d{1,2}\.\d{1,2}$', def_date):
-                parts = def_date.split('.')
-                def_date = f"{int(parts[0]):02d}.{int(parts[1]):02d}.{yr_short}"
+        if not yr and hasattr(self, 'year_var') and self.year_var.get().strip():
+            yrs = re.findall(r'\b(20\d{2})\b', self.year_var.get())
+            if yrs:
+                yr = yrs[1] if (is_second_half and len(yrs) >= 2) else (str(int(yrs[0]) + 1) if is_second_half else yrs[0])
+
+        yr_short = yr[-2:] if len(yr) >= 2 else "26"
+
+        if found_date.isdigit():
+            day_num = int(found_date)
+            if 1 <= day_num <= 31:
+                return f"{day_num:02d}.{m_num}.{yr_short}"
+        elif re.match(r'^\d{1,2}\.\d{1,2}$', found_date):
+            parts = found_date.split('.')
+            return f"{int(parts[0]):02d}.{int(parts[1]):02d}.{yr_short}"
+
+        return found_date
+
+    def _apply_safety_date_to_page(self, page_num: int, date_str: str):
+        """Заполняет указанную дату инструктажа во все заполненные строки (или во все 28, если ФИО пусты)."""
+        var_list = self.safety_briefing_p1_vars if page_num == 1 else self.safety_briefing_p2_vars
+        snapshot = [(r[1], r[1].get()) for r in var_list]
+        count = 0
+        for r in var_list:
+            if r[0].get().strip():
+                r[1].set(date_str)
+                count += 1
+
+        if count == 0:
+            for r in var_list:
+                r[1].set(date_str)
+            count = 28
+
+        self.schedule_auto_save_safety_briefing()
+        if snapshot:
+            self.push_undo_action(
+                desc=f"простановка даты '{date_str}' на стр. {page_num} ТБ",
+                restore=snapshot,
+                post_action=self.auto_save_safety_briefing_data
+            )
+        self.status_var.set(f"Дата '{date_str}' проставлена в {count} строк на странице {page_num}.")
+
+    def fill_safety_date_for_all(self, page_num: int):
+        """Проставляет дату инструктажа во все строки страницы через диалог ввода (с автоподстановкой первой даты из журнала)."""
+        import tkinter.simpledialog as sd
+        def_date = self._get_first_journal_lesson_date()
 
         ans = sd.askstring(
             "Дата инструктажа",
@@ -9951,27 +10010,19 @@ class JournalCoverApp(tk.Tk):
         if not ans:
             return
 
-        var_list = self.safety_briefing_p1_vars if page_num == 1 else self.safety_briefing_p2_vars
-        snapshot = [(r[1], r[1].get()) for r in var_list]
-        count = 0
-        for r in var_list:
-            if r[0].get().strip():
-                r[1].set(ans)
-                count += 1
+        self._apply_safety_date_to_page(page_num, ans)
 
-        if count == 0:
-            for r in var_list:
-                r[1].set(ans)
-            count = 28
-
-        self.schedule_auto_save_safety_briefing()
-        if snapshot:
-            self.push_undo_action(
-                desc=f"простановка даты '{ans}' на стр. {page_num} ТБ",
-                restore=snapshot,
-                post_action=self.auto_save_safety_briefing_data
+    def fill_safety_first_lesson_date(self, page_num: int):
+        """В один клик подставляет самую первую дату занятия из журнала во все строки страницы ТБ."""
+        first_date = self._get_first_journal_lesson_date()
+        if not first_date:
+            messagebox.showinfo(
+                "Дата первого занятия не найдена",
+                "В журнале пока не заполнена ни одна дата занятий (в месяцах Сентябрь — Август).\n\n"
+                "Сначала введите дату первого занятия в соответствующем месяце или укажите дату вручную через кнопку «📅 Дата всем»."
             )
-        self.status_var.set(f"Дата '{ans}' проставлена в {count} строк на странице {page_num}.")
+            return
+        self._apply_safety_date_to_page(page_num, first_date)
 
     def fill_safety_content_for_all(self, page_num: int):
         """Проставляет краткое содержание инструктажа во все строки страницы и в объединённую ячейку."""
@@ -10185,6 +10236,10 @@ class JournalCoverApp(tk.Tk):
             menu.add_command(
                 label="📅 Проставить дату всем",
                 command=lambda: self.fill_safety_date_for_all(page_num)
+            )
+            menu.add_command(
+                label="📅 Дата первого занятия",
+                command=lambda: self.fill_safety_first_lesson_date(page_num)
             )
         menu.add_separator()
         menu.add_command(label="Копировать (Ctrl+C)", command=lambda: self.copy_from_widget(widget))

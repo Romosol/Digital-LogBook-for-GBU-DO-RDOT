@@ -1,0 +1,13 @@
+{
+  "name": "digital-logbook-for-gbu-do-rdot",
+  "version": "1.0.5",
+  "type": "module",
+  "description": "Электронный журнал учёта работы педагога ДОП",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "build": "node --check server.js",
+    "lint": "node --check server.js"
+  },
+  "dependencies": {}
+}

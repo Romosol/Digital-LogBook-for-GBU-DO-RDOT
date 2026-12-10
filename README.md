@@ -31,7 +31,7 @@
 ### Вариант 2: Запуск из исходного кода
 1. Установите зависимости:
    ```bash
-   pip install -r requirements.txt
+   pip install -r requirements-desktop.txt
    ```
 2. Запустите:
    - **Windows**: дважды кликните по `run.bat` или выполните `python app_gui.py`
@@ -47,7 +47,7 @@
 
 ## 📁 Структура проекта
 - `app_gui.py` — Главный модуль программы и графического интерфейса.
-- `requirements.txt` — Зависимости проекта (`openpyxl`, `pyinstaller`).
+- `requirements-desktop.txt` — Зависимости проекта (`openpyxl`, `pyinstaller`).
 - `run.bat` / `run.sh` — Скрипты быстрого запуска.
 - `.github/workflows/release.yml` — Автоматическая сборка Windows EXE при публикации релизов.
 - `LICENSE` — Лицензия MIT.
