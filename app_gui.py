@@ -8772,6 +8772,22 @@ class JournalCoverApp(tk.Tk):
                     cursor="hand2"
                 ).pack(side=tk.LEFT, padx=(0, 6))
 
+        if page_num in (2, 4, 6):
+            tk.Button(
+                btns_bar,
+                text="📅 Дата вступления в объед. всем",
+                command=self.fill_students_join_date_for_all,
+                font=(self.font_sans, 8),
+                bg="#f1f5f9",
+                fg="#0f172a",
+                activebackground="#e2e8f0",
+                relief=tk.SOLID,
+                bd=1,
+                padx=8,
+                pady=4,
+                cursor="hand2"
+            ).pack(side=tk.LEFT, padx=(0, 6))
+
         tk.Button(
             btns_bar,
             text="🗑 Очистить страницу",
@@ -8803,6 +8819,56 @@ class JournalCoverApp(tk.Tk):
             pady=4,
             cursor="hand2"
         ).pack(side=tk.RIGHT)
+
+        if page_num in (1, 3, 5):
+            batch_bar = tk.Frame(top_frame, bg=card_bg)
+            batch_bar.pack(fill=tk.X, pady=(0, 4))
+
+            tk.Button(
+                batch_bar,
+                text="🏘 Район всем",
+                command=self.fill_students_district_for_all,
+                font=(self.font_sans, 8),
+                bg="#f1f5f9",
+                fg="#0f172a",
+                activebackground="#e2e8f0",
+                relief=tk.SOLID,
+                bd=1,
+                padx=8,
+                pady=4,
+                cursor="hand2"
+            ).pack(side=tk.LEFT, padx=(0, 6))
+
+            tk.Button(
+                batch_bar,
+                text="🩺 Заключение врача о допуске к занятиям всем",
+                command=self.fill_students_doctor_for_all,
+                font=(self.font_sans, 8),
+                bg="#f1f5f9",
+                fg="#0f172a",
+                activebackground="#e2e8f0",
+                relief=tk.SOLID,
+                bd=1,
+                padx=8,
+                pady=4,
+                cursor="hand2"
+            ).pack(side=tk.LEFT, padx=(0, 6))
+
+            if page_num == 1:
+                tk.Button(
+                    batch_bar,
+                    text="📅 Дата вступления в объед. всем",
+                    command=self.fill_students_join_date_for_all,
+                    font=(self.font_sans, 8),
+                    bg="#f1f5f9",
+                    fg="#0f172a",
+                    activebackground="#e2e8f0",
+                    relief=tk.SOLID,
+                    bd=1,
+                    padx=8,
+                    pady=4,
+                    cursor="hand2"
+                ).pack(side=tk.LEFT, padx=(0, 6))
 
         # Контейнер с прокруткой для таблицы (стабильный без зацикливаний)
         table_container = tk.Frame(parent_tab, bg=card_bg, relief=tk.SOLID, bd=1)
@@ -9016,6 +9082,21 @@ class JournalCoverApp(tk.Tk):
                 label="👥 Заполнить обучающихся из группы",
                 command=lambda: self.fill_students_list_from_group(page_num)
             )
+        elif page_num in (1, 3, 5) and col_idx == 3:
+            menu.add_command(
+                label="🏘 Район всем",
+                command=self.fill_students_district_for_all
+            )
+        elif page_num in (1, 3, 5) and col_idx == 4:
+            menu.add_command(
+                label="🩺 Заключение врача о допуске к занятиям всем",
+                command=self.fill_students_doctor_for_all
+            )
+        elif page_num in (2, 4, 6) and col_idx == 2:
+            menu.add_command(
+                label="📅 Дата вступления в объед. всем",
+                command=self.fill_students_join_date_for_all
+            )
         menu.add_separator()
         menu.add_command(label="Вырезать", command=lambda: widget.event_generate("<<Cut>>"))
         menu.add_command(label="Копировать", command=lambda: widget.event_generate("<<Copy>>"))
@@ -9151,6 +9232,105 @@ class JournalCoverApp(tk.Tk):
                 post_action=self.auto_save_students_list_data
             )
         self.status_var.set(f"Заполнено {total_filled} обучающихся на страницах 1, 3 и 5.")
+
+    def _fill_students_list_column_for_all(
+        self,
+        page_pairs: tuple,
+        col_idx: int,
+        dialog_title: str,
+        dialog_prompt: str,
+        default_value: str,
+        undo_label: str
+    ):
+        """Заполняет один столбец на заданных страницах списка обучающихся только для строк с заполненным ФИО."""
+        import tkinter.simpledialog as sd
+
+        pages_vars = getattr(self, 'students_list_pages_vars', {})
+        has_any_student = False
+        existing_val = ""
+
+        for odd_p, target_p in page_pairs:
+            odd_rows = pages_vars.get(odd_p, [])
+            target_rows = pages_vars.get(target_p, [])
+            for row_i in range(min(len(odd_rows), len(target_rows))):
+                if odd_rows[row_i][0].get().strip():
+                    has_any_student = True
+                    if not existing_val:
+                        cur = target_rows[row_i][col_idx].get().strip()
+                        if cur:
+                            existing_val = cur
+
+        if not has_any_student:
+            messagebox.showinfo(
+                "Нет обучающихся",
+                "В столбце «Фамилия, имя обучающегося» (на стр. 1, 3, 5) пока не заполнена ни одна строка."
+            )
+            return
+
+        init_val = existing_val or default_value
+        ans = sd.askstring(dialog_title, dialog_prompt, initialvalue=init_val, parent=self)
+        if ans is None:
+            return
+        ans = ans.strip()
+        if not ans:
+            return
+
+        snapshot = []
+        count = 0
+        for odd_p, target_p in page_pairs:
+            odd_rows = pages_vars.get(odd_p, [])
+            target_rows = pages_vars.get(target_p, [])
+            for row_i in range(min(len(odd_rows), len(target_rows))):
+                if odd_rows[row_i][0].get().strip():
+                    target_var = target_rows[row_i][col_idx]
+                    snapshot.append((target_var, target_var.get()))
+                    target_var.set(ans)
+                    count += 1
+
+        self.auto_save_students_list_data()
+        if snapshot:
+            self.push_undo_action(
+                desc=f"{undo_label} '{ans}' ({count} строк)",
+                restore=snapshot,
+                post_action=self.auto_save_students_list_data
+            )
+        self.status_var.set(f"{undo_label}: '{ans}' проставлено в {count} строк.")
+
+    def fill_students_district_for_all(self):
+        """Заполняет столбец 'Район' (стр. 1, 3, 5) одинаковым значением для всех строк с заполненным ФИО."""
+        self._fill_students_list_column_for_all(
+            page_pairs=((1, 1), (3, 3), (5, 5)),
+            col_idx=3,
+            dialog_title="Район всем",
+            dialog_prompt="Введите район для всех обучающихся (только для строк с ФИО):",
+            default_value="",
+            undo_label="заполнение района всем"
+        )
+
+    def fill_students_doctor_for_all(self):
+        """Заполняет столбец 'Заключение врача о допуске к занятиям' (стр. 1, 3, 5) для всех строк с ФИО."""
+        self._fill_students_list_column_for_all(
+            page_pairs=((1, 1), (3, 3), (5, 5)),
+            col_idx=4,
+            dialog_title="Заключение врача всем",
+            dialog_prompt="Введите заключение врача о допуске к занятиям (только для строк с ФИО):",
+            default_value="Допущен",
+            undo_label="заполнение заключения врача всем"
+        )
+
+    def fill_students_join_date_for_all(self):
+        """Заполняет столбец 'Дата вступления в объед.' (стр. 2, 4, 6) только для строк с заполненным ФИО."""
+        def_date = ""
+        if hasattr(self, '_get_first_journal_lesson_date'):
+            def_date = self._get_first_journal_lesson_date()
+        self._fill_students_list_column_for_all(
+            page_pairs=((1, 2), (3, 4), (5, 6)),
+            col_idx=2,
+            dialog_title="Дата вступления в объед. всем",
+            dialog_prompt="Введите дату вступления в объединение (только для строк с ФИО):",
+            default_value=def_date,
+            undo_label="заполнение даты вступления всем"
+        )
 
     def schedule_auto_save_students_list(self):
         """Отложенное сохранение данных списка обучающихся (debounced на 500 мс), устраняет лаги при наборе."""
