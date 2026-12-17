@@ -5937,6 +5937,7 @@ class JournalCoverApp(tk.Tk):
 
         canvas_export.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         vbar_export.pack(side=tk.RIGHT, fill=tk.Y)
+        self.canvas_export = canvas_export
 
         def _on_export_mousewheel(event):
             if canvas_export.winfo_exists():
@@ -5964,8 +5965,64 @@ class JournalCoverApp(tk.Tk):
         )
         export_box.pack(fill=tk.X, pady=(0, 12))
 
+        # Основной блок экспорта: полный комплект журнала (виден всегда)
+        full_export_box = tk.Frame(export_box, bg=card_bg, pady=4)
+        full_export_box.pack(fill=tk.X, pady=(0, 8))
+
+        btn_gen_full = tk.Button(
+            full_export_box,
+            text="📦 Сформировать полный комплект журнала (все 42 страницы: обложка с чистым оборотом + титул + все 12 месяцев + мероприятия + достижения + список обучающихся + инструктаж по ТБ + годовой отчёт в один .xlsx)",
+            command=self.on_generate_full_click,
+            font=(self.font_sans, 10, "bold"),
+            bg="#7c3aed",
+            fg="#ffffff",
+            activebackground="#6d28d9",
+            activeforeground="#ffffff",
+            relief=tk.SOLID,
+            bd=1,
+            pady=10,
+            cursor="hand2"
+        )
+        btn_gen_full.pack(fill=tk.X, pady=(0, 4))
+
+        self.btn_open_full = tk.Button(
+            full_export_box,
+            text="📂 Открыть файл полного комплекта",
+            command=self.on_open_full_file_click,
+            font=(self.font_sans, 9),
+            bg="#f3e8ff",
+            fg="#6b21a8",
+            state=tk.DISABLED,
+            relief=tk.SOLID,
+            bd=1,
+            pady=4,
+            cursor="hand2"
+        )
+        self.btn_open_full.pack(fill=tk.X)
+
+        # Кнопка раскрытия/скрытия дополнительных вариантов экспорта отдельных страниц
+        self._extra_export_visible = False
+        self.btn_toggle_extra_export = tk.Button(
+            export_box,
+            text="🔽 Показать дополнительные варианты",
+            command=self.toggle_extra_export_options,
+            font=(self.font_sans, 9, "bold"),
+            bg="#f1f5f9",
+            fg="#1e293b",
+            activebackground="#e2e8f0",
+            activeforeground="#0f172a",
+            relief=tk.SOLID,
+            bd=1,
+            pady=6,
+            cursor="hand2"
+        )
+        self.btn_toggle_extra_export.pack(fill=tk.X, pady=(2, 0))
+
+        # Скрытый по умолчанию контейнер дополнительных вариантов экспорта
+        self.extra_export_frame = tk.Frame(export_box, bg=card_bg)
+
         # Сетка 1: Экспорт Обложки, Титульного листа, Оборота и Основных данных
-        export_grid = tk.Frame(export_box, bg=card_bg)
+        export_grid = tk.Frame(self.extra_export_frame, bg=card_bg)
         export_grid.pack(fill=tk.X, pady=(0, 8))
 
         # 1. Кнопка Обложки
@@ -6110,7 +6167,7 @@ class JournalCoverApp(tk.Tk):
 
         # Сетка 2: Экспорт страниц любого месяца (выбор месяца, посещаемость, темы ДОП, разворот)
         month_export_frame = tk.LabelFrame(
-            export_box,
+            self.extra_export_frame,
             text=" Экспорт страниц месяца (посещаемость, темы ДОП, разворот) ",
             font=(self.font_sans, 9, "bold"),
             bg=card_bg,
@@ -6259,7 +6316,7 @@ class JournalCoverApp(tk.Tk):
 
         # Сетка 3: Экспорт Учёта массовых мероприятий (стр. 28, стр. 29, разворот)
         events_export_frame = tk.LabelFrame(
-            export_box,
+            self.extra_export_frame,
             text=" Экспорт страниц «Учёт массовых мероприятий» (стр. 28 и 29) ",
             font=(self.font_sans, 9, "bold"),
             bg=card_bg,
@@ -6381,7 +6438,7 @@ class JournalCoverApp(tk.Tk):
 
         # Сетка 4: Экспорт страниц «Творческие достижения» (стр. 30, стр. 31, разворот)
         creative_export_frame = tk.LabelFrame(
-            export_box,
+            self.extra_export_frame,
             text=" Экспорт страниц «Творческие достижения» (стр. 30 и 31) ",
             font=(self.font_sans, 9, "bold"),
             bg=card_bg,
@@ -6503,7 +6560,7 @@ class JournalCoverApp(tk.Tk):
 
         # Сетка 5: Экспорт страниц «Список обучающихся» (стр. 32–37: 3 разворота, 6 страниц)
         students_export_frame = tk.LabelFrame(
-            export_box,
+            self.extra_export_frame,
             text=" Экспорт страниц «Список обучающихся» (стр. 32–37: 3 разворота, 6 страниц) ",
             font=(self.font_sans, 9, "bold"),
             bg=card_bg,
@@ -6662,7 +6719,7 @@ class JournalCoverApp(tk.Tk):
 
         # Сетка 6: Экспорт «Инструктаж по технике безопасности» (стр. 38 и 39 журнала: 2 страницы)
         safety_export_frame = tk.LabelFrame(
-            export_box,
+            self.extra_export_frame,
             text=" Экспорт «Инструктаж по технике безопасности» (стр. 38 и 39 журнала: 2 страницы) ",
             font=(self.font_sans, 9, "bold"),
             bg=card_bg,
@@ -6784,7 +6841,7 @@ class JournalCoverApp(tk.Tk):
 
         # Сетка 7: Экспорт «Годовой цифровой отчёт» (стр. 40 журнала: 1 страница)
         ar_export_frame = tk.LabelFrame(
-            export_box,
+            self.extra_export_frame,
             text=" Экспорт «Годовой цифровой отчёт» (стр. 40 журнала: 1 страница) ",
             font=(self.font_sans, 9, "bold"),
             bg=card_bg,
@@ -6833,92 +6890,7 @@ class JournalCoverApp(tk.Tk):
         )
         self.btn_open_annual_report.pack(fill=tk.X)
 
-        # Сетка 8: Экспорт «Отчёт об отработанном времени» (подсчёт часов за учебный год)
-        wh_export_frame = tk.LabelFrame(
-            export_box,
-            text=" Экспорт «Отчёт об отработанном времени» (подсчёт часов за учебный год) ",
-            font=(self.font_sans, 9, "bold"),
-            bg=card_bg,
-            fg="#1e293b",
-            padx=12,
-            pady=10,
-            relief=tk.SOLID,
-            bd=1
-        )
-        wh_export_frame.pack(fill=tk.X, pady=(0, 10))
-
-        export_wh_grid = tk.Frame(wh_export_frame, bg=card_bg)
-        export_wh_grid.pack(fill=tk.X, pady=(0, 4))
-
-        btn_col_wh = tk.Frame(export_wh_grid, bg=card_bg)
-        btn_col_wh.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=(0, 4))
-
-        btn_gen_wh = tk.Button(
-            btn_col_wh,
-            text="💾 Отчёт об отработанном времени (подсчёт часов в .xlsx)",
-            command=self.on_generate_work_hours_click,
-            font=(self.font_sans, 9, "bold"),
-            bg="#0284c7",
-            fg="#ffffff",
-            activebackground="#0369a1",
-            activeforeground="#ffffff",
-            relief=tk.SOLID,
-            bd=1,
-            pady=8,
-            cursor="hand2"
-        )
-        btn_gen_wh.pack(fill=tk.X, pady=(0, 4))
-
-        self.btn_open_work_hours = tk.Button(
-            btn_col_wh,
-            text="📂 Открыть отчёт об отработанном времени",
-            command=self.on_open_work_hours_file_click,
-            font=(self.font_sans, 8),
-            bg="#e2e8f0",
-            fg="#1e293b",
-            state=tk.DISABLED,
-            relief=tk.SOLID,
-            bd=1,
-            pady=4,
-            cursor="hand2"
-        )
-        self.btn_open_work_hours.pack(fill=tk.X)
-
-        # Ряд для экспорта полного комплекта в один файл Excel (все страницы)
-        full_export_box = tk.Frame(export_box, bg=card_bg, pady=4)
-        full_export_box.pack(fill=tk.X)
-
-        btn_gen_full = tk.Button(
-            full_export_box,
-            text="📦 Сформировать полный комплект журнала (все 42 страницы: обложка с чистым оборотом + титул + все 12 месяцев + мероприятия + достижения + список обучающихся + инструктаж по ТБ + годовой отчёт в один .xlsx)",
-            command=self.on_generate_full_click,
-            font=(self.font_sans, 10, "bold"),
-            bg="#7c3aed",
-            fg="#ffffff",
-            activebackground="#6d28d9",
-            activeforeground="#ffffff",
-            relief=tk.SOLID,
-            bd=1,
-            pady=9,
-            cursor="hand2"
-        )
-        btn_gen_full.pack(fill=tk.X, pady=(0, 4))
-
-        self.btn_open_full = tk.Button(
-            full_export_box,
-            text="📂 Открыть файл полного комплекта",
-            command=self.on_open_full_file_click,
-            font=(self.font_sans, 9),
-            bg="#f3e8ff",
-            fg="#6b21a8",
-            state=tk.DISABLED,
-            relief=tk.SOLID,
-            bd=1,
-            pady=4,
-            cursor="hand2"
-        )
-        self.btn_open_full.pack(fill=tk.X)
-
+        # Кнопка «Отчёт об отработанном времени» доступна во вкладке «Отработанное время».
         # Глобальные горячие клавиши окна (Ctrl+S, Ctrl+0..5, F1)
         self.bind("<Control-s>", self.on_window_ctrl_s)
         self.bind("<Control-S>", self.on_window_ctrl_s)
@@ -6947,6 +6919,26 @@ class JournalCoverApp(tk.Tk):
         self.bind("<Command-V>", self.on_global_paste_shortcut)
         self.bind("<Shift-Insert>", self.on_global_paste_shortcut)
         self.bind("<KeyPress>", self.on_global_keypress, add="+")
+
+    def toggle_extra_export_options(self):
+        """Показывает или скрывает дополнительные варианты экспорта отдельных листов во вкладке 'Формирование Excel'."""
+        if not hasattr(self, 'extra_export_frame') or not hasattr(self, 'btn_toggle_extra_export'):
+            return
+        if getattr(self, '_extra_export_visible', False):
+            self.extra_export_frame.pack_forget()
+            self.btn_toggle_extra_export.config(text="🔽 Показать дополнительные варианты")
+            self._extra_export_visible = False
+            if hasattr(self, 'canvas_export') and self.canvas_export.winfo_exists():
+                self.canvas_export.update_idletasks()
+                self.canvas_export.configure(scrollregion=self.canvas_export.bbox("all"))
+                self.canvas_export.yview_moveto(0)
+        else:
+            self.extra_export_frame.pack(fill=tk.X, pady=(10, 0))
+            self.btn_toggle_extra_export.config(text="🔼 Спрятать дополнительные варианты")
+            self._extra_export_visible = True
+            if hasattr(self, 'canvas_export') and self.canvas_export.winfo_exists():
+                self.canvas_export.update_idletasks()
+                self.canvas_export.configure(scrollregion=self.canvas_export.bbox("all"))
 
     def on_window_ctrl_s(self, event=None):
         """Обработчик сохранения всех данных по сочетанию Ctrl+S / Cmd+S."""
